@@ -59,8 +59,13 @@ vec3 bubbles(vec3 o, vec3 d, float z){
   }
   return c;
 }
-float leaf(vec2 p, out vec2 l){                                               // two arcs that meet in a point; l = along, across
-  p -= uLeaf.xy; float s = sin(uLeaf.z), c = cos(uLeaf.z); l = vec2(c * p.x + s * p.y, c * p.y - s * p.x); l.y += l.x * l.x * .5; return length(vec2(l.x, abs(l.y) + .125)) - .245;
+float leaf(vec2 p, out vec2 l){                                               // the leaf seen from above, with its stalk; l = along, across
+  p -= uLeaf.xy; float s = sin(uLeaf.z), c = cos(uLeaf.z); l = vec2(c * p.x + s * p.y, c * p.y - s * p.x) * .95; l.y += l.x * l.x * .55 - .012; float u = clamp((l.x + .26) / .52, 0., 1.);
+  float w = .325 * pow(u, .60) * pow(1. - u, .95) * (1. + .018 * sin(l.x * 95.)), e = max((abs(l.y) - w) * .88, abs(l.x) - .26); return min(e, max(abs(l.y - (l.x + .26) * .35) - .0065, abs(l.x + .30) - .075));
+}
+float ribs(vec2 l){ return (l.x - abs(l.y) * .85 - l.y * l.y * 1.6) * 21.; }                                   // which side vein, counted from the stalk
+float blade(vec2 l){                                                          // how high the leaf stands: halves folded up from the middle, edges and tip curling, skin swelling between the veins
+  float y = abs(l.y), v = abs(fract(ribs(l)) - .5); return .012 + l.x * l.x * .62 + y * .20 + y * y * 1.5 + .16 * pow(max(l.x, 0.), 2.) - .0011 * (.5 + .5 * cos((v - .5) * 6.283)) * smoothstep(.0, .03, y) - .0030 * smoothstep(.022, .0, y) + .0016 * sin(l.x * 26. + l.y * 9.);
 }
 vec3 water(vec3 p, vec3 d){
   // small long waves the shape itself is too coarse for, running outward
@@ -82,26 +87,46 @@ vec3 water(vec3 p, vec3 d){
   col = mix(col, col * vec3(.62,.80,.72), uLight * rim * .8);                                                 // on paper the edge is drawn a little darker
   col = mix(col, col * min(col, 1.), uLight * .5);
   if (p.y > .28 && length(p.xz) < .14) col += wood(reflect(d, n)) * .25 + (moss(p) * 2. + sun() * .06) * (.4 + .6 * pow(1. - c, 2.));      // the drop in the air
-  if (n.y > .4 && p.y < .62 && length(p.xz) < 1.) { float e = leaf(p.xz, l), k = smoothstep(.006, -.006, e); float vein = smoothstep(.010, .003, abs(l.y)) + .5 * smoothstep(.010, .003, abs(fract((l.x - abs(l.y) * .9) * 14.) - .5) / 14.);
-    vec3 g = mix(vec3(.10,.30,.035), vec3(.30,.52,.07), smoothstep(-.18, .18, l.x + l.y)) * mix(vec3(1.), vec3(.8,1.,1.1), uW.z) * (.40 + .55 * max(n.y, 0.)) * mix(1., .30, uW.w) + vec3(.20,.30,.08) * vein * .5; col = mix(col, g + wood(reflect(d, n)) * .05, k); col *= 1. - .35 * smoothstep(.03, 0., e) * (1. - k); }
+  if (n.y > .4 && p.y < .62 && length(p.xz) < 1.) { float e = leaf(p.xz - vec2(.030, .034), l); col *= 1. - smoothstep(-.29, -.23, l.x) * .50 * smoothstep(.055, -.03, e); e = leaf(p.xz, l); col += smoothstep(-.27, -.20, l.x) * (sun() * .04 + moss(p) * .16) * smoothstep(.035, .012, e) * smoothstep(-.02, .012, e); }
   return col;
+}
+// The leaf itself: a thin curled sheet lying on the water, met by the ray, not painted on.
+vec4 petal(vec3 d, float far, float px){
+  vec2 c = uLeaf.xy, g = c / 1.45 + uTilt * .55; float o = 0., y0 = 1.605 - sqrt(max(pow(1.53 - rise(c), 2.) - dot(c, c), .1)), t = (y0 - CAM.y) / d.y, e = 1.; vec2 l; vec3 p;
+  for (int i = 0; i < 10; i++){ p = CAM + d * t; e = leaf(p.xz, l); o = t; t = mix(t, (y0 + dot(p.xz - c, g) + blade(l) - CAM.y) / d.y, .7); }
+  p = CAM + d * t; e = leaf(p.xz, l); float k = smoothstep(px, -px, e); if (k <= 0. || t > far + .10 || abs(t - o) > .02) return vec4(0.);
+  const float h = .007; float b = blade(l); vec2 s2 = vec2(blade(l + vec2(h, 0.)) - b, blade(l + vec2(0., h)) - b) / h; float s = sin(uLeaf.z), co = cos(uLeaf.z); vec2 gr = g + vec2(co * s2.x - s * s2.y, s * s2.x + co * s2.y);
+  vec3 n = normalize(vec3(-gr.x, 1., -gr.y)), L = normalize(vec3(-.42, .74, -.40)), H = normalize(L - d), S = sun() + vec3(.05,.08,.07);
+  float y = abs(l.y), v = abs(fract(ribs(l)) - .5), side = smoothstep(.30, .5, v) * smoothstep(.10, .03, y) * smoothstep(-.26, -.18, l.x), mid = smoothstep(.0085, .002, y - .002 * smoothstep(.1, -.26, l.x)), net = smoothstep(.75, 1., sin(l.x * 210. + 5. * sin(l.y * 90.)) * sin(l.y * 230. + 4. * sin(l.x * 70.)));
+  float age = .5 + .5 * sin(l.x * 7. + l.y * 11. + 1.8 * sin(l.y * 17. + 2. * l.x)), mot = .5 + .5 * sin(l.x * 61. + 2.3 * sin(l.y * 47.)) * sin(l.y * 71. + 1.7 * sin(l.x * 39.)), stalk = step(l.x, -.255);
+  vec3 skin = mix(vec3(.016,.068,.020), vec3(.046,.128,.030), .15 + .55 * age + .25 * mot); skin = mix(skin, vec3(.085,.165,.055), side * .42 + net * .05); skin = mix(skin, vec3(.165,.235,.095), mid * .8);
+  skin = mix(skin, vec3(.135,.095,.040), smoothstep(-.020, -.001, e) * (.15 + .35 * mot) + smoothstep(.20, .26, l.x) * .3); skin = mix(skin, vec3(.120,.080,.040), smoothstep(.90, 1., mot) * .35 * age); skin = mix(skin, vec3(.13,.11,.05), stalk);   // rust along the rim, at the tip and in a few specks
+  float dif = max(dot(n, L), 0.), back = pow(max(dot(-d, -L) * .5 + .5, 0.), 1.5), fr = fres(max(dot(n, -d), 0.), .04);
+  vec3 col = skin * (S * (dif * 1.15 + .10) + vec3(.13,.16,.16) * (.5 + .5 * n.y)) + skin * vec3(.85,1.1,.45) * S * (.05 + .16 * back) * (1. - .55 * mid);    // light on it, and a little through it
+  col += S * (pow(max(dot(n, H), 0.), 46.) * .20 + pow(max(dot(n, H), 0.), 9.) * .015) * (1. - .5 * net) + wood(reflect(d, n)) * fr * .22;                                                  // its waxy shine
+  col *= mix(1., .82, smoothstep(.02, .0, abs(y - .012)) * .5);
+  for (int i = 0; i < 2; i++){                                                // two beads of water resting on it
+    vec2 q = l - (i == 0 ? vec2(.045, -.040) : vec2(-.085, .030)); float r = i == 0 ? .026 : .014, m = length(q) / r; float sh = length(q - vec2(.007, .008)) / r; col *= 1. - .38 * smoothstep(1.25, .7, sh) * smoothstep(.95, 1.05, m);
+    if (m < 1.06) { float z = sqrt(max(1. - m * m, 0.)); vec2 w = vec2(co * q.x - s * q.y, s * q.x + co * q.y) / r; vec3 bn = normalize(vec3(w.x, z + .15, w.y)); vec3 in_ = skin * S * (.55 + 1.5 * smoothstep(-.6, .9, dot(w, vec2(.64, .60)))) + skin * .15;
+      in_ = mix(in_, in_ * .45, smoothstep(.72, 1., m)) + wood(reflect(d, bn)) * (fres(max(dot(bn, -d), 0.), .03) + .03) + S * pow(max(dot(bn, H), 0.), 240.) * 5.; col = mix(col, in_, smoothstep(1.06, .94, m)); } }
+  col = mix(col, col * vec3(.80,.95,1.05), uW.z * .5) * mix(1., .72, uW.w); return vec4(mix(col, min(col, 1.) * .92, uLight * .4), k);
 }
 void main(){
   vec2 uv = (gl_FragCoord.xy * 2. - uRes) / uRes.y; vec3 f = normalize(vec3(0., .16, 0.) - CAM), s = normalize(cross(f, vec3(0,1,0))), up = cross(s, f), d = normalize(f * length(CAM) / ZOOM + s * uv.x + up * uv.y);
-  float px = 2. / uRes.y * ZOOM; vec3 col = vec3(uLight); float al = 0., fade = smoothstep(1., .45, length(uv * vec2(1., 1.02)));
+  float px = 2. / uRes.y * ZOOM; vec3 col = vec3(uLight); float al = 0., body = 0., fade = smoothstep(1., .45, length(uv * vec2(1., 1.02)));
   { vec3 p = CAM + d * ((-.46 - CAM.y) / d.y); float r = length(p.xz - vec2(.12, .10)), k = exp(-r * r * .95) * fade, g = exp(-pow((r - 1.25) * 1.9, 2.)) * fade * (.55 + .45 * sin(atan(p.z, p.x) * 2. + uT * .3));   // its shade, and round it the light it lets through
     vec3 lit = moss(vec3(p.x, 0., p.z)) * g * .55; col = mix(lit, mix(vec3(1.), vec3(.60,.74,.62), k * .55) - (1. - moss(vec3(p.x, 0., p.z)) * 5.) * g * .05, uLight); al = clamp(k * .5 + g * .25, 0., 1.); }
   float b = dot(CAM, d), near = 1e5, at = 0.;
   if (dot(CAM, CAM) - b * b < 2.6) { float t = -b - 1.6; for (int i = 0; i < 110; i++){ float h = map(CAM + d * t); if (h < near) { near = h; at = t; } if (h < px * .2 || t > -b + 1.7) break; t += max(h, .0025); } if (t < -b + 1.7) near = 0.;
-    float cov = 1. - smoothstep(0., px * 1.1, near - px * .2); if (cov > 0.) { col = mix(col, water(CAM + d * at, d), cov); al = mix(al, 1., cov); } }
-  // in the air over the spring: rain, snow, fireflies
-  if (uW.x < .98) for (int i = 0; i < 26; i++){
+    float cov = 1. - smoothstep(0., px * 1.1, near - px * .2); if (cov > 0.) { col = mix(col, water(CAM + d * at, d), cov); al = mix(al, 1., cov); body = cov; vec4 le = petal(d, at, px * 7. * .55); col = mix(col, le.rgb, le.a * cov); } }
+  // in the air over the spring at night: fireflies (rain and snow are the app's own sky, behind)
+  if (uW.w > .02) for (int i = 0; i < 15; i++){
     float h = float(i), v = fract(uT * mix(mix(.10, 1.3, uW.y), .03, uW.w) * (.7 + .6 * hash(h)) + hash(h + 1.)), a = hash(h + 2.) * 6.283 + uT * .15 * (uW.z + uW.w), w = sqrt(hash(h + 3.)) * 1.25; vec3 q = vec3(cos(a) * w, mix(1.5, .30, v), sin(a) * w);
     if (uW.w > .5) q.y = .55 + .75 * hash(h + 4.) + .12 * sin(uT * .7 + h); vec3 o = CAM - q; float t = -dot(o, d); vec3 e = o + d * t; float on = smoothstep(0., .15, v) * smoothstep(1., .85, v), l = length(e);
-    float drop = smoothstep(.012, .002, length(e.xz)) * smoothstep(.11, 0., abs(e.y)) * uW.y * .8, flake = smoothstep(.026 * (.4 + hash(h + 5.)), .004, l) * uW.z, fly = (exp(-l * l * 5200.) * 1.6 + exp(-l * 26.) * .16) * uW.w * pow(.5 + .5 * sin(uT * (1. + hash(h)) + h * 3.), 3.) * step(h, 15.);
-    vec3 g = (vec3(.75,.95,.92) * drop + vec3(1.) * flake) * on + vec3(1.,.82,.30) * fly; float k = clamp(max(g.r, g.g), 0., 1.); col = mix(col + g * (1. - uLight), mix(col, vec3(.55,.72,.70), k * .7), uLight); al = max(al, k); }
+    float fly = (exp(-l * l * 5200.) * 1.6 + exp(-l * 26.) * .16) * uW.w * pow(.5 + .5 * sin(uT * (1. + hash(h)) + h * 3.), 3.);
+    vec3 g = vec3(1.,.82,.30) * fly; float k = clamp(g.r, 0., 1.); col = mix(col + g * (1. - uLight), mix(col, vec3(.55,.72,.70), k * .7), uLight); al = max(al, k); }
   col = max(col, 0.); col = mix(col * (2.51 * col + .03) / (col * (2.43 * col + .59) + .14), min(col, 1.), uLight * (1. - al * .55)); col = pow(clamp(col, 0., 1.), vec3(1. / 2.2)); col += (hash(dot(gl_FragCoord.xy, vec2(.0671, .1137))) - .5) / 255.;
-  al = max(al, uLight); O = vec4(min(col, vec3(al)), al);
+  float ink = 1. - min(col.r, min(col.g, col.b)), lit = mix(al, max(body, ink), uLight); O = mix(vec4(min(col, vec3(al)), al), vec4(max(col - (1. - lit), 0.), lit), uLight);
 }`;
 
 const clamp = (v, a) => Math.max(-a, Math.min(a, v));
@@ -141,9 +166,9 @@ export function createOrb(canvas, { weather = 'clear', light = false } = {}) {
     busy += (Math.min(1, Math.hypot(...tv) * .7 + .12 * live) - busy) * (1 - Math.exp(-dt * 2.5));
     pokes = pokes.map(([x, z, a]) => [x, z, a + dt]).filter((p) => p[2] < 3);
     // The leaf drifts down the slope of the water, round the spring, and is kept off its middle and its edge.
-    const lr = Math.hypot(leaf[0], leaf[1]) || 1, out = (lr < .40 ? .5 : 0) - (lr > .56 ? .9 : 0);
+    const lr = Math.hypot(leaf[0], leaf[1]) || 1, out = (lr < .38 ? .5 : 0) - (lr > .52 ? .9 : 0);
     lv = [0, 1].map((i) => (lv[i] + (-tilt[i] * .9 + leaf[i] / lr * out + (i ? leaf[0] : -leaf[1]) / lr * .035 * live) * dt) * Math.exp(-dt * .9));
-    leaf = [leaf[0] + lv[0] * dt, leaf[1] + lv[1] * dt, leaf[2] + (.05 * live + w[0] * .12) * dt]; const ln = Math.hypot(leaf[0], leaf[1]); if (ln > .66) { leaf[0] *= .66 / ln; leaf[1] *= .66 / ln; }
+    leaf = [leaf[0] + lv[0] * dt, leaf[1] + lv[1] * dt, leaf[2] + (.05 * live + w[0] * .12) * dt]; const ln = Math.hypot(leaf[0], leaf[1]); if (ln > .60) { leaf[0] *= .60 / ln; leaf[1] *= .60 / ln; }
     const mix = 1 - Math.exp(-dt * 3.2); W = W.map((v, i) => v + (want[i] - v) * mix); paper += (wantPaper - paper) * (1 - Math.exp(-dt * 9));
     if (!live) { pong = 4; return; }
     pong += dt; if (pong > 3.2) pong = 0;                                       // new water wells up: pong, pong

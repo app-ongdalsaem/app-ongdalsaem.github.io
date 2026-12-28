@@ -2,30 +2,32 @@ import { createOrb } from './orb.js';
 const $ = (id) => document.getElementById(id), root = document.documentElement;
 const light = () => root.dataset.theme === 'light';
 
-// ── Marble ──
+// ── The spring ──
 const canvas = $('orb');
-let orb = null;
+let orb = null, app = null;
 try { orb = createOrb(canvas, { light: light() }); } catch (e) { console.warn(e); }
 if (!orb) { canvas.hidden = true; $('still').hidden = false; }
 
-// ── Weather ──
+// ── Weather and hour ── the light page is day and the dark page night, so "Night" is the clear sky on the dark one.
 const picks = [...document.querySelectorAll('.pick button')];
-const pick = (b) => {
-  picks.forEach((x) => x.setAttribute('aria-pressed', x === b));
-  document.querySelectorAll('.hero, .weather').forEach((el) => { el.dataset.w = b.dataset.w; });
-  $('sky').textContent = b.dataset.sky; $('hour').textContent = b.dataset.hour; $('dish').textContent = b.dataset.dish;
-  $('temp').textContent = b.dataset.temp; $('pic').src = b.dataset.img;
-  orb?.set(b.dataset.w);
+let sky = 'clear';
+const now = () => (sky === 'clear' && !light() ? 'night' : sky);
+const paint = () => {
+  document.querySelector('meta[name=theme-color]').content = light() ? '#ffffff' : '#0d1216';
+  picks.forEach((x) => x.setAttribute('aria-pressed', x.dataset.w === now()));
+  orb?.theme(light()); orb?.set(now()); app?.setSky(now(), !light());
 };
-picks.forEach((b) => { new Image().src = b.dataset.img; b.addEventListener('click', () => pick(b)); });
-// After dark on the visitor's clock the page opens on the night. No location is asked for.
-const hour = new Date().getHours();
-if (hour >= 19 || hour < 6) pick(picks[3]);
-
-// ── Theme ──
-const paint = () => { document.querySelector('meta[name=theme-color]').content = light() ? '#ffffff' : '#0d1216'; orb?.theme(light()); };
-$('theme').addEventListener('click', () => { root.dataset.theme = light() ? 'dark' : 'light'; try { localStorage.setItem('theme', root.dataset.theme); } catch {} paint(); });
+const theme = (t) => { root.dataset.theme = t; try { localStorage.setItem('theme', t); } catch {} };
+picks.forEach((b) => b.addEventListener('click', () => {
+  const w = b.dataset.w; sky = w === 'night' ? 'clear' : w;
+  if (w === 'night') theme('dark'); else if (w === 'clear') theme('light');
+  paint();
+}));
+$('theme').addEventListener('click', () => { theme(light() ? 'dark' : 'light'); paint(); });
 paint();
+
+// ── The app's own screens and sky (ui/ → app-ui/) ── after the page itself has shown.
+import('./app-ui/ui.js').then((m) => { app = m; m.mount(now(), !light()); }).catch((e) => console.warn(e));
 
 // ── Nav glass (from jiyupark.com): the rim bends what is behind it. Chromium only; elsewhere it stays a plain blur. ──
 function lensMap(w, h) {
