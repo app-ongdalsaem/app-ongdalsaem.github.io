@@ -10,3 +10,6 @@ export const fetchQuestionsPage = async (_: any, f: any) => ({ items: questions(
 export const deleteEatenLog = none, updateEatenNote = none, deleteQuestion = none, reportQuestion = none, blockUser = none, fetchMyMarks = empty, setAcorn = none, setSaved = none, hasUnread = async () => true;
 export const useDailyForecast = () => [], DayPlanSheet = () => null, myUserId = async () => null, supabase = {};
 export const profileChanged = none, sameGroup = () => false;
+/** The app's rule (services/weather): the forecast nearest to a time. */
+export const tempAt = (f: any, at: Date) => (f.points.length ? f.points.reduce((b: any, p: any) => (Math.abs(+p.at - +at) < Math.abs(+b.at - +at) ? p : b)).tempC : f.tempC);
+export const countOf = () => 0, readWithMethods = none, toPerson = (p: any) => p;

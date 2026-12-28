@@ -1,1 +1,0 @@
-import{B as a,e as r,g as c,h as u,z as o}from"./c-MEOKTLXS.js";c();var e=r(u());a();var t=()=>{},d={push:t,back:t,replace:t,canGoBack:()=>!1};var i=()=>(0,e.useContext)(o),m=s=>{let n=(0,e.useContext)(o);(0,e.useEffect)(()=>n?s():void 0,[s,n])};export{d as a,i as b,m as c};

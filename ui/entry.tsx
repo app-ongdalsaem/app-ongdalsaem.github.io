@@ -17,14 +17,22 @@ import koStrings from 'app/src/i18n/ko.json';
 import { BACKDROPS, backdropKey, elevation, radius, space, ThemeProvider, useTheme, WEATHER_ICON } from 'app/src/theme';
 import { WEATHER_FX_HEIGHT, WASH_BASE_HEIGHT } from 'app/src/lib/weatherBackdrop';
 import { mealTimeline } from 'app/src/lib/meals';
-import { fullDate, timeAgo } from 'app/src/lib/time';
+import { pickForSlot, type Ctx, type PoolDish } from 'app/src/services/recommend';
+import { tempAt } from 'app/src/services/weather';
+import { clockShift, hourAt, noCoffeeAt } from 'app/src/lib/mealFit';
+import { pickFresh, roundsAgo, withRound, type Rounds } from 'app/src/lib/freshPicks';
+import { sameDish, withoutDishes } from 'app/src/lib/sameDish';
+import { festiveOn } from 'app/src/lib/festive';
+import { HOLIDAY_DATES } from 'app/src/lib/holidayDates';
+import { pool } from './pool';
+import { fullDate, localDay, timeAgo } from 'app/src/lib/time';
 import { addTime, fmt, pauseTimer, resetTimer, resumeTimer, secondsLeft, setTimeLeft, startTimer, useNow, useTimers } from 'app/src/lib/timers';
 import { FadingMoodGradient } from 'app/src/components/MoodGradient';
 import { WeatherMoodLayer } from 'app/src/components/WeatherMoodLayer';
 import { dateLineOf, useScreenWeather, WASH_OPACITY, WeatherHead } from 'app/src/components/ScreenHeader';
 import { WeatherCard } from 'app/src/components/home/WeatherCard';
 import { AteLog } from 'app/src/components/profile/AteLog';
-import { ShoppingNote } from 'app/src/components/profile/ShoppingNote';
+import { Fridge } from './fridge';
 import { NAME, PHOTO, ko, questions, say } from './samples';
 import { Screen, Seen } from './seen';
 import { loadWaterGauge } from './stubs/native';
@@ -53,16 +61,54 @@ function Head() {
 }
 
 // ── App screens ──
-const DISH: Record<string, string> = { clear: 'pasta', rain: 'jjigae', snow: 'tteokguk', night: 'soba' };
-const SLOTS: Record<string, string[]> = { clear: ['pancakes', 'grill', 'cookies', 'somen'], rain: ['patjuk', 'jjajang', 'pie', 'soba'], snow: ['samgye', 'soba', 'pie', 'patjuk'], night: ['cookies', 'patjuk', 'pancakes', 'jjajang'] };
-const ALL = ['pasta', 'jjigae', 'tteokguk', 'soba', 'pancakes', 'grill', 'cookies', 'somen', 'patjuk', 'jjajang', 'pie', 'samgye'];
-/** Home's weather card: today's meals, one open. Tap a meal to open it, ↻ for new picks. */
+/**
+ * Home's weather card with the app's own recommendation (home.tsx pickSlots → services/recommend pickForSlot): the closest weather and
+ * temperature first, only what suits the meal, no coffee at night, no food twice, a special day's dishes on that day. ↻ = dishes not seen yet.
+ */
 function Meals() {
-  const pick = usePick(), { here } = useHere(), f = here.forecast, [turn, setTurn] = useState(0);
-  const now = new Date(); now.setHours(f.hour, 10);
-  let i = 0;
-  const slots = mealTimeline(now).map((s: any) => { let k = s.isNow ? DISH[pick] : SLOTS[pick][i++ % 4]; k = ALL[(ALL.indexOf(k) + turn * 5) % ALL.length]; return { meal: s.meal, isNow: s.isNow, tempC: s.isNow ? f.tempC : f.tempC - 1 - (i % 3), mood: f.mood, photo: { uri: PHOTO[k] } }; });
-  return <WeatherCard key={pick + f.hour} date={dateLineOf(new Date())} dateLabel={fullDate()} slots={slots} onRefresh={() => setTurn((t) => t + 1)} />;
+  const pick = usePick(), dark = useDark();
+  return <Picks key={pick + dark} />;
+}
+function Picks() {
+  const { here } = useHere(), { t } = useTranslation(), f = here.forecast, offset = f.timezoneOffset, country = 'KR';
+  const now = useMemo(() => new Date(), []), timeline = useMemo(() => mealTimeline(now, clockShift(now, offset)), []);
+  const [rounds, setRounds] = useState<Rounds>([]), [over, setOver] = useState(false), [open, setOpen] = useState(1);
+  const ctxAt = (at: Date, isNow: boolean): Ctx => ({
+    mood: isNow ? f.mood : f.points.reduce((b: any, p: any) => (Math.abs(+p.at - +at) < Math.abs(+b.at - +at) ? p : b)).mood, tempC: isNow ? f.tempC : tempAt(f, at), country,
+    festive: festiveOn(HOLIDAY_DATES, localDay(new Date(+at + clockShift(at, offset))), country),
+  });
+  const fresh = (list: PoolDish[], meal: any, ctx: Ctx, ago: ReadonlyMap<string, number>) => {
+    const hit = pickFresh(ago, (ex) => pickForSlot(list, meal, ctx, ex));
+    if (hit || !ago.size) return hit;
+    const any = { ...ctx, mood: null }, near = list.filter((d) => Math.abs(d.tempC! - ctx.tempC!) <= 6);
+    return pickFresh(ago, (ex) => pickForSlot(near, meal, any, ex) ?? pickForSlot(list, meal, any, ex)) ?? pickForSlot(list, meal, ctx, new Set());
+  };
+  const choose = (seen: ReadonlyMap<string, number>) => {
+    const taken: PoolDish[] = [];
+    return timeline.map((s) => {
+      const list = withoutDishes(noCoffeeAt(hourAt(s.at, offset)) ? pool.filter((d) => !d.coffee) : pool, taken.map((d) => d.name));
+      const d = fresh(list, s.meal, ctxAt(s.at, s.isNow), seen);
+      if (d) taken.push(d);
+      return d;
+    });
+  };
+  const ago = useMemo(() => roundsAgo(pool, rounds, sameDish), [rounds]), dishes = useMemo(() => choose(ago), [ago]);
+  const next = () => {
+    const to = withRound(rounds, dishes.filter((d): d is PoolDish => !!d)), after = roundsAgo(pool, to, sameDish);
+    setOver(choose(after).every((d) => !d || ago.has(d.id))); setRounds(to);
+  };
+  const slots = timeline.map((s, i) => { const c = ctxAt(s.at, s.isNow); return { meal: s.meal, isNow: s.isNow, tempC: c.tempC!, mood: c.mood!, photo: dishes[i] ? { uri: dishes[i]!.photo } : null }; });
+  const d = dishes[open];
+  const footer = (
+    <View accessibilityLiveRegion="polite" style={{ gap: space[4], minHeight: 44 }}>
+      {d ? <Text variant="Body/M Strong" numberOfLines={1}>{d.name}</Text> : null}
+      {d ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[4] }}>
+        <Icon icon={(WEATHER_ICON as any)[d.mood!]} size={14} color="fg/muted" />
+        <Text variant="Caption" color="fg/muted" numberOfLines={1}>{over ? t('home.picksExhausted') : `${t(`weather.${d.mood}`)} ${d.tempC}° · ${t('home.acorns', { count: d.acorns })}`}</Text>
+      </View> : null}
+    </View>);
+  const Card = WeatherCard as any;
+  return <Card date={dateLineOf(new Date())} dateLabel={fullDate()} slots={slots} onRefresh={next} onOpen={setOpen} footer={footer} />;
 }
 
 /** The daily pick's time wheel (setup/notify.tsx): 46 a row, five rows, the middle one framed. */
@@ -115,6 +161,7 @@ function By({ k }: { k: string }) {
   );
 }
 
+const FridgePart = () => <Fridge width={useScreen().width} />;
 /** A hair narrower than its box, so seven whole-pixel columns always fit. */
 const Diary = () => <View style={{ width: useScreen().width - 4 }}><AteLog /></View>;
 
@@ -179,7 +226,6 @@ function Timer() {
     </WaterBasin>
   );
 }
-const Note = () => <ThemeProvider><ShoppingNote items={say([['Tofu', '1 block'], ['Green onion', '1 bunch'], ['Pork belly', '300 g'], ['Rice cakes', '500 g']], [['두부', '1모'], ['대파', '1단'], ['삼겹살', '300g'], ['떡국 떡', '500g']]).map(([name, amount], i) => ({ id: String(i), name, amount } as any))} onItemPress={() => undefined} /></ThemeProvider>;   // white paper, day and night
 
 // ── Mounting ──
 import { useContext } from 'react';
@@ -198,7 +244,7 @@ function Part({ el, children, auto }: { el: HTMLElement; children: ReactNode; au
 }
 const PARTS: Record<string, [(k: string) => ReactNode, boolean?]> = {
   sky: [() => <Sky />], wash: [() => <Sky base={['#f1f6f5', '#1d2125']} />], head: [() => <Head />], meals: [() => <Meals />, true], wheel: [() => <Wheel />, true],
-  dish: [(k) => <Dish k={k} />], by: [(k) => <By k={k} />, true], ask: [() => <Ask />, true], timer: [() => <Timer />], diary: [() => <Diary />, true], note: [() => <Note />, true],
+  dish: [(k) => <Dish k={k} />], by: [(k) => <By k={k} />, true], ask: [() => <Ask />, true], timer: [() => <Timer />], diary: [() => <Diary />, true], fridge: [() => <FridgePart />, true],
 };
 export function mount(pick: any, dark: boolean) {
   setSky(pick, dark);

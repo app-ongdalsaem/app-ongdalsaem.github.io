@@ -10,12 +10,14 @@ const SKY: Record<string, any> = {
 };
 /** A part that always shows the day (the alert-time step, a morning screen with dark lettering). */
 export const DayOnly = createContext(false);
+/** Every hour from yesterday to tomorrow: warmest at 14:00, coldest before dawn; a clear sky turns into a clear night. */
+const points = (w: any, now: number) => Array.from({ length: 55 }, (_, i) => { const h = (w.hour + i - 18 + 48) % 24, clear = w.mood.startsWith('clear'); return { at: new Date(now + (i - 18) * H), tempC: Math.round(w.lo + (w.hi - w.lo) * (0.5 + 0.5 * Math.cos(((h - 14) / 12) * Math.PI))), mood: clear ? (h >= 6 && h < 19 ? 'clear' : 'clear-night') : w.mood }; });
 let dark = false, pick: Pick = 'clear', here: any, day: any;
 const make = () => { here = read(pick, dark); day = read(pick === 'night' ? 'clear' : pick, false); };
 const read = (pick: Pick, dark: boolean) => {
   const w = (dark && SKY[pick + '-dark']) || SKY[pick], now = Date.now(), n = dark, d = new Date(now), city = document.documentElement.lang === 'ko' ? '마포구' : 'Mapo';
   const utc = d.getUTCHours() * 3600 + d.getUTCMinutes() * 60;
-  return { status: 'ready', coords: null, cell: 'x', place: { city, district: city }, forecast: { ...w, city, humidity: 48, feelsLikeC: w.tempC - 1, points: [], timezoneOffset: w.hour * 3600 + 600 - utc,
+  return { status: 'ready', coords: null, cell: 'x', place: { city, district: city }, forecast: { ...w, city, humidity: 48, feelsLikeC: w.tempC - 1, points: points(w, now), timezoneOffset: w.hour * 3600 + 600 - utc,
     sunrise: n ? now - 14 * H : now - 5 * H, sunset: n ? now - 3 * H : now + 5 * H } };
 };
 make();
