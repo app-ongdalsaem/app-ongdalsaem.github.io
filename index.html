@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ongdalsaem – what to eat, picked by weather</title>
+<meta name="description" content="ongdalsaem suggests dishes that suit the weather and time where you are, and lets you share today’s meal with your neighbors.">
+<link rel="canonical" href="https://app-ongdalsaem.github.io/">
+<link rel="alternate" hreflang="en" href="https://app-ongdalsaem.github.io/">
+<link rel="alternate" hreflang="ko" href="https://app-ongdalsaem.github.io/ko/">
+<meta property="og:title" content="ongdalsaem – what to eat, picked by weather">
+<meta property="og:description" content="ongdalsaem suggests dishes that suit the weather and time where you are, and lets you share today’s meal with your neighbors.">
+<meta property="og:image" content="https://app-ongdalsaem.github.io/img/icon.png">
+<link rel="icon" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/touch.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;800&family=Nunito:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="sky" id="sky" data-w="clear">
+<header><div class="in"><a class="logo" href="./"><img src="img/icon.png" alt="" width="40" height="40">ongdalsaem</a><a class="lang" href="ko/" lang="ko" hreflang="ko">한국어</a></div></header>
+<main class="band" style="padding-block:0"><div class="in hero">
+<div><h1>What should I eat today?<br>Ask the weather.</h1><p>ongdalsaem picks dishes that suit the weather and the hour where you are, and lets you share your meals with people nearby.</p><span class="soon">Coming soon to iPhone</span></div>
+<div class="view"><img id="pic" src="img/clear.png" alt="" width="288" height="288"><div aria-live="polite"><p class="when">For example, <span id="when">a sunny noon</span></p><div class="dish" id="dish">Cold buckwheat noodles</div></div>
+<div class="pick" role="group" aria-label="Choose the weather"><button type="button" data-w="clear" data-img="img/clear.png" data-when="a sunny noon" data-dish="Cold buckwheat noodles" aria-pressed="true">Sunny</button><button type="button" data-w="rain" data-img="img/rain.png" data-when="a rainy evening" data-dish="Noodle soup with clams" aria-pressed="false">Rain</button><button type="button" data-w="snow" data-img="img/snow.png" data-when="a snowy night" data-dish="Hot kimchi stew" aria-pressed="false">Snow</button><button type="button" data-w="night" data-img="img/clear-night.png" data-when="a clear night" data-dish="Warm rice porridge" aria-pressed="false">Night</button></div></div>
+</div></main>
+</div>
+<section class="band"><div class="in"><h2>A small spring for everyday meals</h2><div class="feats"><div><h3>Dishes for today’s weather</h3><p>A clear morning, a rainy afternoon, a snowy night. Get dishes that fit the weather and the hour, and tap for new picks.</p></div><div><h3>Your daily pick, on time</h3><p>Choose a time and get a dish that suits that day’s weather.</p></div><div><h3>Share today’s meal</h3><p>Post photos with your mood, recipe and cooking times. The weather is added for you.</p></div><div><h3>Ask your neighborhood</h3><p>“Where’s good around here?” Ask people nearby and hear from locals.</p></div><div><h3>Your food diary</h3><p>Your dishes fill a weekly menu and a monthly calendar, next to fridge notes and a shopping list.</p></div><div><h3>Kitchen timer</h3><p>A timer that follows the steps of the recipe.</p></div></div></div></section>
+<section class="band safe"><div class="in"><h2>Safe by design</h2><ul><li>We use your rough neighborhood, never your exact location.</li><li>Report or block posts and people in a tap.</li><li>We review every report within 24 hours.</li></ul></div></section>
+<footer><div class="in"><nav><a href="https://nickel-baboon-3ba.notion.site/42874c63e82181fca2e1ddbc1d5929ed">Help</a><a href="https://nickel-baboon-3ba.notion.site/42874c63e82181b7bf2ede0c9222232e">Privacy policy</a><a href="https://nickel-baboon-3ba.notion.site/42874c63e821817a9cd0db6ad7881eb9">Terms</a><a href="https://nickel-baboon-3ba.notion.site/42874c63e82181698859df6780066591">Location terms</a><a href="https://nickel-baboon-3ba.notion.site/42874c63e82181b6af1edd23e9a1c996">Community guidelines</a><a href="mailto:app.ongdalsaem@gmail.com">Contact</a></nav><p>© 2026 Felixgo · app.ongdalsaem@gmail.com</p></div></footer>
+<script>
+{
+  const $ = (id) => document.getElementById(id), all = document.querySelectorAll('.pick button');
+  all.forEach((b) => {
+    new Image().src = b.dataset.img;
+    b.addEventListener('click', () => {
+      all.forEach((x) => x.setAttribute('aria-pressed', x === b));
+      $('sky').dataset.w = b.dataset.w; $('pic').src = b.dataset.img;
+      $('when').textContent = b.dataset.when; $('dish').textContent = b.dataset.dish;
+    });
+  });
+}
+</script>
+</body>
+</html>
