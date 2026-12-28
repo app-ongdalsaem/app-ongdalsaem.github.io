@@ -10,6 +10,7 @@ out vec4 O;
 uniform vec2 uRes, uTilt; uniform float uT, uLight, uBusy, uYaw, uPong; uniform vec4 uW; uniform vec3 uPoke[4], uLeaf;
 // uPong = seconds since new water last welled up. uPoke = where the pool was touched (x, z) and how long ago. uLeaf = the leaf's place and turn.
 // uW = how much clear, rain, snow, night. Linear light until the last lines.
+float seep = 0.;                                                            // how much of the page shows through the water at this point
 const vec3 CAM = vec3(0., 4.3, 6.3); const float WET = 1.333, ZOOM = 1.62;
 float hash(float n){ return fract(sin(n * 91.345) * 47453.5453); }
 float fres(float c, float f0){ return f0 + (1. - f0) * pow(clamp(1. - c, 0., 1.), 5.); }
@@ -77,10 +78,11 @@ vec3 water(vec3 p, vec3 d){
   vec2 l; float shade = mix(.45, 1., smoothstep(-.06, .10, leaf(q.xz - vec2(.10, .06), l))), low = smoothstep(.1, -.7, m.y), bed = (.10 + 1.5 * sheen(q.xz * 1.5 + n.xz * 1.6 + 3.)) * low * shade;
   vec3 own = (moss(p) + moss(p + r * z * .35) + moss(p + r * z * .7) + moss(q)) * .25;
   // what is seen through it: the page behind, the light it gathers on the ground, and the glint of its own far side
+  seep = .72 * exp(-z * z * 1.1) * (1. - min(F * 1.5, .5));
   float rim = pow(1. - c, 2.4), thick = 1. - exp(-z * .8); vec3 e = normalize(d - n * .28 + vec3(m.x, 0., m.z) * .10); e.y = min(e.y, -.12);
   vec3 g = p + e * ((-.46 - p.y) / e.y); float gr = length((g.xz - vec2(.05, .30)) * vec2(1., .8)), pool = exp(-gr * gr * 1.5);
   vec3 behind = mix(vec3(.004,.007,.009) + own * (.10 + 2.6 * pool * (.55 + .9 * sheen(g.xz * 1.5 + 2.))) * mix(.45, 1., shade), vec3(1.) - vec3(.05,.02,.04) * (1. - pool) - (1. - shade) * vec3(.16,.09,.14), uLight);
-  vec3 col = behind * exp(-soak(drift(p + r * z * .5)) * z * mix(.50, .98, uLight)) + own * mix(thick * .22 + rim * 1.7 + .05, thick * .45 + rim * .30, uLight) + sun() * own * bed * mix(1.1, .5, uLight) + bubbles(p, r, z) * .7;
+  vec3 col = behind * exp(-soak(drift(p + r * z * .5)) * z * mix(.50, .84, uLight)) + own * mix(thick * .22 + rim * 1.7 + .05, thick * .45 + rim * .30, uLight) + sun() * own * bed * mix(1.1, .5, uLight) + bubbles(p, r, z) * .7;
   col += sun() * mix(vec3(1.), own * 7., .85) * pow(max(dot(reflect(r, -m), normalize(vec3(.30,.55,-.60))), 0.), 14.) * mix(.22, .10, uLight);
   col = mix(col, wood(reflect(d, n)), min(F * 1.5 + .02, mix(.42, .30, uLight)));
   col += sun() * pow(max(dot(reflect(d, n), normalize(vec3(-.35,.80,-.35))), 0.), 90.) * 1.6;                    // the sun itself, on the waves
@@ -118,7 +120,7 @@ void main(){
     vec3 lit = moss(vec3(p.x, 0., p.z)) * g * .55; col = mix(lit, mix(vec3(1.), vec3(.60,.74,.62), k * .55) - (1. - moss(vec3(p.x, 0., p.z)) * 5.) * g * .05, uLight); al = clamp(k * .5 + g * .25, 0., 1.); }
   float b = dot(CAM, d), near = 1e5, at = 0.;
   if (dot(CAM, CAM) - b * b < 2.6) { float t = -b - 1.6; for (int i = 0; i < 110; i++){ float h = map(CAM + d * t); if (h < near) { near = h; at = t; } if (h < px * .2 || t > -b + 1.7) break; t += max(h, .0025); } if (t < -b + 1.7) near = 0.;
-    float cov = 1. - smoothstep(0., px * 1.1, near - px * .2); if (cov > 0.) { col = mix(col, water(CAM + d * at, d), cov); al = mix(al, 1., cov); body = cov; vec4 le = petal(d, at, px * 7. * .55); col = mix(col, le.rgb, le.a * cov); } }
+    float cov = 1. - smoothstep(0., px * 1.1, near - px * .2); if (cov > 0.) { col = mix(col, water(CAM + d * at, d), cov); al = mix(al, 1., cov); body = cov; vec4 le = petal(d, at, px * 7. * .55); col = mix(col, le.rgb, le.a * cov); body *= 1. - seep * (1. - le.a); al = mix(al, min(al, max(body, max(col.r, max(col.g, col.b)))), cov); } }
   // in the air over the spring at night: fireflies (rain and snow are the app's own sky, behind)
   if (uW.w > .02) for (int i = 0; i < 15; i++){
     float h = float(i), v = fract(uT * mix(mix(.10, 1.3, uW.y), .03, uW.w) * (.7 + .6 * hash(h)) + hash(h + 1.)), a = hash(h + 2.) * 6.283 + uT * .15 * (uW.z + uW.w), w = sqrt(hash(h + 3.)) * 1.25; vec3 q = vec3(cos(a) * w, mix(1.5, .30, v), sin(a) * w);
@@ -126,7 +128,7 @@ void main(){
     float fly = (exp(-l * l * 5200.) * 1.6 + exp(-l * 26.) * .16) * uW.w * pow(.5 + .5 * sin(uT * (1. + hash(h)) + h * 3.), 3.);
     vec3 g = vec3(1.,.82,.30) * fly; float k = clamp(g.r, 0., 1.); col = mix(col + g * (1. - uLight), mix(col, vec3(.55,.72,.70), k * .7), uLight); al = max(al, k); }
   col = max(col, 0.); col = mix(col * (2.51 * col + .03) / (col * (2.43 * col + .59) + .14), min(col, 1.), uLight * (1. - al * .55)); col = pow(clamp(col, 0., 1.), vec3(1. / 2.2)); col += (hash(dot(gl_FragCoord.xy, vec2(.0671, .1137))) - .5) / 255.;
-  float ink = 1. - min(col.r, min(col.g, col.b)), lit = mix(al, max(body, ink), uLight); O = mix(vec4(min(col, vec3(al)), al), vec4(max(col - (1. - lit), 0.), lit), uLight);
+  al = max(al, max(col.r, max(col.g, col.b)) * step(.001, body)); float ink = 1. - min(col.r, min(col.g, col.b)), lit = mix(al, mix(ink, body, step(.001, body)), uLight); O = mix(vec4(min(col, vec3(al)), al), vec4(max(col - (1. - lit), 0.), lit), uLight);
 }`;
 
 const clamp = (v, a) => Math.max(-a, Math.min(a, v));
