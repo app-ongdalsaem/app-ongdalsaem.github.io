@@ -47,8 +47,6 @@ const r = await build({
       let src = readFileSync(a.path, 'utf8');
       // The app is light only; the page also has a night, drawn with the dark palette the app keeps in theme/colors.
       if (a.path === path.join(APP, 'src/theme/index.tsx')) { src = src.replace('ThemeProvider({ children }: { children: ReactNode })', "ThemeProvider({ children, scheme = 'light' }: { children: ReactNode; scheme?: Scheme })").replace("useMemo<Theme>(() => ({ scheme: 'light', palette: light, color: (t) => light[t] }), [])", "useMemo<Theme>(() => { const p: any = scheme === 'dark' ? night : light; return { scheme, palette: p, color: (t) => p[t] }; }, [scheme])") + "\nimport { dark as night } from './colors';\n"; if (!src.includes('scheme = ') || !src.includes('night : light')) throw new Error('theme changed'); }
-      // The page names the open dish under the photos, so the card says which column is open.
-      if (a.path.endsWith('/home/WeatherCard.tsx')) { src = src.replace('onSlotLongPress, footer }: Props)', 'onSlotLongPress, footer, onOpen }: Props & { onOpen?: (i: number) => void })').replace('    setSelected(i);\n', '    setSelected(i); onOpen?.(i);\n'); if (src.split('onOpen').length !== 4) throw new Error('WeatherCard changed'); }
       const { code } = babel.transformSync(src, { filename: a.path, babelrc: false, configFile: false, parserOpts: { plugins: ['typescript', ...(a.path.endsWith('x') ? ['jsx'] : [])] }, plugins: [worklets], generatorOpts: { retainLines: false } });
       return { contents: code, loader: a.path.endsWith('x') ? 'tsx' : 'ts', resolveDir: path.dirname(a.path) };
     });

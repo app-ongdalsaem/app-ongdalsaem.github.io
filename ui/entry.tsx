@@ -72,7 +72,7 @@ function Meals() {
 function Picks() {
   const { here } = useHere(), { t } = useTranslation(), f = here.forecast, offset = f.timezoneOffset, country = 'KR';
   const now = useMemo(() => new Date(), []), timeline = useMemo(() => mealTimeline(now, clockShift(now, offset)), []);
-  const [rounds, setRounds] = useState<Rounds>([]), [over, setOver] = useState(false), [open, setOpen] = useState(1);
+  const [rounds, setRounds] = useState<Rounds>([]);
   const ctxAt = (at: Date, isNow: boolean): Ctx => ({
     mood: isNow ? f.mood : f.points.reduce((b: any, p: any) => (Math.abs(+p.at - +at) < Math.abs(+b.at - +at) ? p : b)).mood, tempC: isNow ? f.tempC : tempAt(f, at), country,
     festive: festiveOn(HOLIDAY_DATES, localDay(new Date(+at + clockShift(at, offset))), country),
@@ -93,22 +93,9 @@ function Picks() {
     });
   };
   const ago = useMemo(() => roundsAgo(pool, rounds, sameDish), [rounds]), dishes = useMemo(() => choose(ago), [ago]);
-  const next = () => {
-    const to = withRound(rounds, dishes.filter((d): d is PoolDish => !!d)), after = roundsAgo(pool, to, sameDish);
-    setOver(choose(after).every((d) => !d || ago.has(d.id))); setRounds(to);
-  };
-  const slots = timeline.map((s, i) => { const c = ctxAt(s.at, s.isNow); return { meal: s.meal, isNow: s.isNow, tempC: c.tempC!, mood: c.mood!, photo: dishes[i] ? { uri: dishes[i]!.photo } : null }; });
-  const d = dishes[open];
-  const footer = (
-    <View accessibilityLiveRegion="polite" style={{ gap: space[4], minHeight: 44 }}>
-      {d ? <Text variant="Body/M Strong" numberOfLines={1}>{d.name}</Text> : null}
-      {d ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[4] }}>
-        <Icon icon={(WEATHER_ICON as any)[d.mood!]} size={14} color="fg/muted" />
-        <Text variant="Caption" color="fg/muted" numberOfLines={1}>{over ? t('home.picksExhausted') : `${t(`weather.${d.mood}`)} ${d.tempC}° · ${t('home.acorns', { count: d.acorns })}`}</Text>
-      </View> : null}
-    </View>);
-  const Card = WeatherCard as any;
-  return <Card date={dateLineOf(new Date())} dateLabel={fullDate()} slots={slots} onRefresh={next} onOpen={setOpen} footer={footer} />;
+  const next = () => setRounds(withRound(rounds, dishes.filter((d): d is PoolDish => !!d)));
+  const slots = timeline.map((s, i) => { const c = ctxAt(s.at, s.isNow); return { meal: s.meal, isNow: s.isNow, tempC: c.tempC!, mood: c.mood!, photo: dishes[i] ? { uri: dishes[i]!.photo } : null, dish: dishes[i] }; });
+  return <WeatherCard date={dateLineOf(new Date())} dateLabel={fullDate()} slots={slots} onRefresh={next} />;
 }
 
 /** The daily pick's time wheel (setup/notify.tsx): 46 a row, five rows, the middle one framed. */

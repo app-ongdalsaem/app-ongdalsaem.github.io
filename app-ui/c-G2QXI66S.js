@@ -1,8 +1,8 @@
-import{Aa as C,xa as r}from"./c-36SPZJUV.js";import{d as z,l as v,n as s,p as q}from"./c-5C2BQFEA.js";import{C as g,V as w,Z as b,e as A,g as k,ga as K,h as L}from"./c-VT6T2LZ2.js";k();var S=A(L());K();var n=A(g()),u=`
+import{Aa as C,xa as f}from"./c-C5Q4GRJ4.js";import{d as z,l as v,n as s,p as q}from"./c-5C2BQFEA.js";import{C as w,V as g,Z as b,e as A,g as k,ga as K,h as L}from"./c-VT6T2LZ2.js";k();var S=A(L());K();var n=A(w()),c=`
 uniform float2 size; uniform float t; uniform float fade; uniform float amount; uniform float alpha; uniform float4 color;
 float h1(float n) { n = fract(n * 0.1031); n *= n + 33.33; n *= n + n; return fract(n); }
 float h2(float2 p) { float3 h = fract(p.xyx * 0.1031); h += dot(h, h.yzx + 33.33); return fract((h.x + h.y) * h.z); }
-`,D=s.RuntimeEffect.Make(`${u}
+`,D=s.RuntimeEffect.Make(`${c}
 uniform float big; uniform float speed; uniform float glint; uniform float4 shade;
 half4 main(float2 xy) {
   float v = xy.y / size.y;
@@ -38,7 +38,7 @@ half4 main(float2 xy) {
   float3 c = mix(shade.rgb, color.rgb, max(smoothstep(0.0, 0.42, a), smoothstep(0.12, 0.42, v)));
   a *= melt * alpha;
   return half4(half3(c * a), half(a));
-}`),M=s.RuntimeEffect.Make(`${u}
+}`),M=s.RuntimeEffect.Make(`${c}
 uniform float4 drop; uniform float slant; uniform float burst; uniform float mist;
 half4 main(float2 xy) {
   float v = xy.y / size.y;
@@ -75,7 +75,7 @@ half4 main(float2 xy) {
   a += (1.0 - a) * mist * smoothstep(0.1, 0.6, v) * (0.8 + 0.2 * sin(xy.x / size.x * 5.0 + t * 0.5));
   a *= melt * alpha;
   return half4(half3(color.rgb * a), half(a));
-}`),R=s.RuntimeEffect.Make(`${u}
+}`),R=s.RuntimeEffect.Make(`${c}
 uniform float4 shade; uniform float slant;
 half4 main(float2 xy) {
   float v = xy.y / size.y;
@@ -129,4 +129,4 @@ half4 main(float2 xy) {
     o = float4(ice * k, k) + o * (1.0 - k);
   }
   return half4(half3(o.rgb), half(o.a));
-}`),h=o=>Array.from(s.Color(o)),O={rain:M,snow:D,hail:R};function T(o,l,e,i){let t={size:[e,i],fade:C,amount:o.look.amount,alpha:l,color:h(r.white)};return o.kind==="rain"?{...t,drop:[o.look.len,o.look.thick,o.look.speed,o.look.alpha],slant:o.look.slant,burst:o.look.burst??0,mist:o.look.mist??0}:o.kind==="snow"?{...t,alpha:l*(o.look.alpha??1),big:o.look.big,speed:o.look.speed,glint:o.look.glint??0,shade:h(r.snowShade)}:{...t,shade:h(r.iceShade),slant:o.look.slant}}var H=400,N={code:"(function SkyFallTsx1(){const[live,clock,held,HIDDEN_MS,fixed]=this.__closure;if(live||clock.value-held.value>HIDDEN_MS)held.value=clock.value;return{...fixed,t:held.value/1000};})",location:"/home/user/app.ongdalsaem/src/components/weather/SkyFall.tsx",sourceMap:'{"version":3,"names":["SkyFallTsx1","live","clock","held","HIDDEN_MS","fixed","__closure","value","t"],"sources":["/home/user/app.ongdalsaem/src/components/weather/SkyFall.tsx"],"mappings":"AA8KmC,SAAAA,WAAMA,CAAA,QAAAC,IAAA,CAAAC,KAAA,CAAAC,IAAA,CAAAC,SAAA,CAAAC,KAAA,OAAAC,SAAA,IAAAL,IAAA,EAAAC,KAAA,CAAAK,KAAA,CAAAJ,IAAA,CAAAI,KAAA,CAAAH,SAAA,CAAAD,IAAA,CAAAI,KAAA,CAAAL,KAAA,CAAAK,KAAA,C,OACrC,GAAIF,KAAI,CACRG,CAAA,CAAAL,IAAO,CAAAI,KAAA,K","ignoreList":[]}'};function J({fall:o,dim:l,w:e,h:i,clock:t,live:c}){let d=(0,S.useMemo)(()=>T(o,l,e,i),[o,l,e,i]),_=w(t.value),F=b((function([E,p,m,f,x,y]){let I=[new globalThis.Error,-6,-27],a=function(){"use no memo";return(p||m.value-f.value>x)&&(f.value=m.value),{...y,t:f.value/1e3}};return a.__closure=[p,m,f,x,y],a.__workletHash=4213832018164,a.__pluginVersion="0.13.0",a.__initData=E,a.__stackDetails=I,a})([N,c,t,_,H,d]),[c,d]);return(0,n.jsx)(q,{style:{position:"absolute",left:0,top:0,width:e,height:i},pointerEvents:"none",children:(0,n.jsx)(z,{children:(0,n.jsx)(v,{source:O[o.kind],uniforms:F})})})}export{O as EFFECT,R as HAIL_EFFECT,M as RAIN_EFFECT,D as SNOW_EFFECT,J as SkyFall,T as fallUniforms};
+}`),h=o=>Array.from(s.Color(o)),O={rain:M,snow:D,hail:R};function T(o,l,e,i){let t={size:[e,i],fade:C,amount:o.look.amount,alpha:l,color:h(f.white)};return o.kind==="rain"?{...t,drop:[o.look.len,o.look.thick,o.look.speed,o.look.alpha],slant:o.look.slant,burst:o.look.burst??0,mist:o.look.mist??0}:o.kind==="snow"?{...t,alpha:l*(o.look.alpha??1),big:o.look.big,speed:o.look.speed,glint:o.look.glint??0,shade:h(f.snowShade)}:{...t,shade:h(f.iceShade),slant:o.look.slant}}var H=400,N={code:"(function SkyFallTsx1(){const[live,clock,held,HIDDEN_MS,fixed]=this.__closure;if(live||clock.value-held.value>HIDDEN_MS)held.value=clock.value;return{...fixed,t:held.value/1000};})",location:"/tmp/claude-0/s/009260003452/scratchpad/homecard/app/src/components/weather/SkyFall.tsx",sourceMap:'{"version":3,"names":["SkyFallTsx1","live","clock","held","HIDDEN_MS","fixed","__closure","value","t"],"sources":["/tmp/claude-0/s/009260003452/scratchpad/homecard/app/src/components/weather/SkyFall.tsx"],"mappings":"AA8KmC,SAAAA,WAAMA,CAAA,QAAAC,IAAA,CAAAC,KAAA,CAAAC,IAAA,CAAAC,SAAA,CAAAC,KAAA,OAAAC,SAAA,IAAAL,IAAA,EAAAC,KAAA,CAAAK,KAAA,CAAAJ,IAAA,CAAAI,KAAA,CAAAH,SAAA,CAAAD,IAAA,CAAAI,KAAA,CAAAL,KAAA,CAAAK,KAAA,C,OACrC,GAAIF,KAAI,CACRG,CAAA,CAAAL,IAAO,CAAAI,KAAA,K","ignoreList":[]}'};function J({fall:o,dim:l,w:e,h:i,clock:t,live:d}){let u=(0,S.useMemo)(()=>T(o,l,e,i),[o,l,e,i]),_=g(t.value),F=b((function([E,p,m,r,x,y]){let I=[new globalThis.Error,-6,-27],a=function(){"use no memo";return(p||m.value-r.value>x)&&(r.value=m.value),{...y,t:r.value/1e3}};return a.__closure=[p,m,r,x,y],a.__workletHash=4213832018164,a.__pluginVersion="0.13.0",a.__initData=E,a.__stackDetails=I,a})([N,d,t,_,H,u]),[d,u]);return(0,n.jsx)(q,{style:{position:"absolute",left:0,top:0,width:e,height:i},pointerEvents:"none",children:(0,n.jsx)(z,{children:(0,n.jsx)(v,{source:O[o.kind],uniforms:F})})})}export{O as EFFECT,R as HAIL_EFFECT,M as RAIN_EFFECT,D as SNOW_EFFECT,J as SkyFall,T as fallUniforms};
