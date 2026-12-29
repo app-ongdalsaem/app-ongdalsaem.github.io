@@ -29,7 +29,7 @@ img{display:block;max-width:100%}
 
 /* hero */
 .hero{position:relative;overflow-x:clip;display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:24px;min-height:calc(100svh - 112px);padding-bottom:44px}
-.orb{position:absolute;left:46%;top:44%;width:min(84svh,54vw,960px);aspect-ratio:1;transform:translate(-50%,-50%)}
+.orb{position:absolute;left:46%;top:35%;width:min(84svh,54vw,960px);aspect-ratio:1;transform:translate(-50%,-50%)}
 .orb canvas,.orb img{width:100%;height:100%}
 .orb canvas{cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none}.orb canvas[data-held]{cursor:grabbing}
 .say,.now{position:relative;pointer-events:none}.pick{pointer-events:auto}
