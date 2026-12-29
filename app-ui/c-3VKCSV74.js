@@ -1,4 +1,4 @@
-import{Aa as C,xa as f}from"./c-C5Q4GRJ4.js";import{d as z,l as v,n as s,p as q}from"./c-5C2BQFEA.js";import{C as w,V as g,Z as b,e as A,g as k,ga as K,h as L}from"./c-VT6T2LZ2.js";k();var S=A(L());K();var n=A(w()),c=`
+import{Ba as C,ya as f}from"./c-KVZYNEPV.js";import{d as z,l as v,n as s,p as q}from"./c-5C2BQFEA.js";import{C as w,V as g,Z as b,e as A,g as k,ga as K,h as L}from"./c-VT6T2LZ2.js";k();var S=A(L());K();var n=A(w()),c=`
 uniform float2 size; uniform float t; uniform float fade; uniform float amount; uniform float alpha; uniform float4 color;
 float h1(float n) { n = fract(n * 0.1031); n *= n + 33.33; n *= n + n; return fract(n); }
 float h2(float2 p) { float3 h = fract(p.xyx * 0.1031); h += dot(h, h.yzx + 33.33); return fract((h.x + h.y) * h.z); }
