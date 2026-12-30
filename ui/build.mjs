@@ -17,7 +17,7 @@ const SWAP = [
   [/^@react-native-masked-view\/masked-view$/, stub('masked.tsx')], [/^expo-router$/, stub('router.ts')],
   [/(^|\/)optionalNative$/, stub('native.tsx')], [/(^|\/)useHere$/, stub('here.ts')], [/(^|\/)feel$/, stub('none.cjs')],
   [/(^|\/)services\/[\w]+$/, stub('services.ts')], [/(^|\/)supabase$/, stub('services.ts')], [/(^|\/)ads\/Ads$/, stub('none.cjs')],
-  [/^\.\/BottomSheet$|(^|\/)BottomSheet$|ReportSheet$/, stub('sheet.tsx')], [/^\.\/WeekPlan$/, stub('services.ts')],
+  [/^\.\/BottomSheet$|(^|\/)BottomSheet$|ReportSheet$/, stub('sheet.tsx')],
   [/^@react-native\/assets-registry|AssetRegistry$/, stub('none.cjs')],
   [/^expo-(?!image|linear|blur|router)|^@expo\/|^@sentry|^@supabase|^@react-native-async-storage/, stub('none.cjs')],
   [/^(react|react-dom|scheduler)(\/.*)?$/, null],
@@ -47,6 +47,8 @@ const r = await build({
       let src = readFileSync(a.path, 'utf8');
       // The app is light only; the page also has a night, drawn with the dark palette the app keeps in theme/colors.
       if (a.path === path.join(APP, 'src/theme/index.tsx')) { src = src.replace('ThemeProvider({ children }: { children: ReactNode })', "ThemeProvider({ children, scheme = 'light' }: { children: ReactNode; scheme?: Scheme })").replace("useMemo<Theme>(() => ({ scheme: 'light', palette: light, color: (t) => light[t] }), [])", "useMemo<Theme>(() => { const p: any = scheme === 'dark' ? night : light; return { scheme, palette: p, color: (t) => p[t] }; }, [scheme])") + "\nimport { dark as night } from './colors';\n"; if (!src.includes('scheme = ') || !src.includes('night : light')) throw new Error('theme changed'); }
+      // The plan sheet's suggestions come from the page's sample posts.
+      if (a.path === path.join(APP, 'src/components/profile/WeekPlan.tsx')) { const was = src; src = src.replace('sameGroup, recentPool, type PoolDish', 'sameGroup, type PoolDish').replace('tileWidth(useWindowDimensions().width)', 'tileWidth(Math.min(useWindowDimensions().width, 440))') + `\nimport { recentPool } from '${stub('services.ts')}';\n`; if (!was.includes('sameGroup, recentPool, type PoolDish') || !was.includes('tileWidth(useWindowDimensions().width)')) throw new Error('WeekPlan changed'); }
       const { code } = babel.transformSync(src, { filename: a.path, babelrc: false, configFile: false, parserOpts: { plugins: ['typescript', ...(a.path.endsWith('x') ? ['jsx'] : [])] }, plugins: [worklets], generatorOpts: { retainLines: false } });
       return { contents: code, loader: a.path.endsWith('x') ? 'tsx' : 'ts', resolveDir: path.dirname(a.path) };
     });

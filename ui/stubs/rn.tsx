@@ -11,4 +11,5 @@ export const TextInput = forwardRef(({ style, maxFontSizeMultiplier, ...rest }: 
 export function Text({ style, maxFontSizeMultiplier, adjustsFontSizeToFit, minimumFontScale, ellipsizeMode, ...rest }: any) {
   return <T {...rest} style={web(style)} />;
 }
+export const Alert = { alert: (title: string, _: unknown, buttons: any) => { import('../dialog').then((m) => m.ask(title, buttons)); } };
 export const TurboModuleRegistry = { get: () => null, getEnforcing: () => ({}) };

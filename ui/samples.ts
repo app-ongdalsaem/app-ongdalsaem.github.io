@@ -21,19 +21,28 @@ export const NAME: Record<string, string> = say(
   { pasta: '토마토 스파게티', soba: '새우튀김 소바', tteokguk: '떡국', samgye: '삼계탕', jjajang: '짜장면', pancakes: '베리 팬케이크', patjuk: '팥죽', grill: '삼겹살 구이', somen: '냉소면', cookies: '오트밀 쿠키', pie: '체리 파이', jjigae: '김치찌개' });
 const ORDER = ['jjigae', 'pasta', 'tteokguk', 'pancakes', 'grill', 'soba', 'cookies', 'samgye', 'jjajang', 'somen', 'patjuk', 'pie'];
 const REST = new Set([2, 5, 9, 12, 13, 18, 22]);
-/** This month's sample diary, up to today. */
+const MEAL: Record<string, string> = { pancakes: 'breakfast', patjuk: 'breakfast', cookies: 'snack', pie: 'snack', jjigae: 'lunch', soba: 'lunch', jjajang: 'lunch', somen: 'lunch' };
+const gone = new Set<string>(), notes = new Map<string, string>();
+/** "…" in the diary: this visit only. */
+export const dropLog = async (id: string) => { gone.add(id); }, noteLog = async (id: string, note: string) => { notes.set(id, note); };
+/** This month's sample diary, up to today, in the shape of services/foods DiaryDay. Today: breakfast logged, lunch shared (dinner is planned, below). */
 export function month(y: number, m: number) {
-  const out = [], end = new Date(); let i = 0;
+  const out: any[] = [], end = new Date(); let i = 0;
+  const log = (k: string, date: string, n = '') => ({ id: date + n, foodId: k, name: NAME[k], photo: PHOTO[k], note: notes.get(date + n) || null, date, at: null, meals: [MEAL[k] ?? 'dinner'] });
   for (let d = 1; d <= 31; d++) { const at = new Date(y, m, d); if (at.getMonth() !== m || at > end) break; const date = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    if (REST.has(d) && date !== today) continue; const k = date === today ? 'jjigae' : ORDER[(i++ + m) % ORDER.length]; out.push({ date, mood: null, cooked: [], eaten: [{ id: date, foodId: k, name: NAME[k], photo: PHOTO[k], note: null, date }] }); }
+    if (date === today) { out.push({ date, mood: null, cooked: [{ id: 'jjigae', name: NAME.jjigae, photo: PHOTO.jjigae, mood: 'rain', tempC: 14, acorns: 12, meals: ['lunch'] }], eaten: [log('pancakes', date)].filter((e) => !gone.has(e.id)) }); continue; }
+    if (REST.has(d)) continue; const n = i++ + m, k = ORDER[n % ORDER.length], k2 = ORDER[(n + 5) % ORDER.length];
+    out.push({ date, mood: null, cooked: [], eaten: [log(k, date), ...(n % 3 === 0 ? [log(k2, date, 'b')] : [])].filter((e) => !gone.has(e.id)) }); }
   return out;
 }
+/** Dinner today and lunch tomorrow, already planned. */
+export const plans = [{ id: 'p0', date: today, meal: 'dinner', foodId: 'pasta', name: NAME.pasta, photo: PHOTO.pasta }, { id: 'p1', date: day(1), meal: 'lunch', foodId: 'soba', name: NAME.soba, photo: PHOTO.soba }];
 const ago = (min: number) => new Date(Date.now() - min * 60_000);
 const q = (id: string, body: string, category: string, name: string, answers: number, min: number, mood: string, tempC: number, photo?: string) => ({ id, body, category, imageUrl: photo ? PHOTO[photo] : null, place: say('Mapo', '마포구'), author: { id, name, handle: name, avatarUrl: null }, answers, mine: false, createdAt: ago(min), savedByMe: false, mood, tempC });
 export const questions = () => say([
-  q('1', 'A warm noodle place near the market?\nSomewhere good to eat alone on a rainy day.', 'restaurant', 'minji', 6, 12, 'rain', 14, 'soba'),
-  q('2', 'How do you keep kimchi stew from getting too salty?', 'recipe', 'daniel', 4, 58, 'rain', 14, 'jjigae'),
-  q('3', 'Where do you buy good tofu around here?\nThe kind made the same morning.', 'groceries', 'sora', 3, 190, 'clear', 19),
+  q('1', 'Noodles near the market?\nSomewhere good to eat alone on a rainy day.', 'restaurant', 'minji', 6, 12, 'rain', 14, 'soba'),
+  q('2', 'Kimchi stew too salty?', 'recipe', 'daniel', 4, 58, 'rain', 14, 'jjigae'),
+  q('3', 'Where to buy good tofu?\nThe kind made the same morning.', 'groceries', 'sora', 3, 190, 'clear', 19),
 ], [
   q('1', '시장 근처 따뜻한 국수집 추천\n비 오는 날 혼자 먹기 좋은 곳', 'restaurant', '민지', 6, 12, 'rain', 14, 'soba'),
   q('2', '김치찌개가 짤 때 간 맞추는 방법', 'recipe', '도윤', 4, 58, 'rain', 14, 'jjigae'),

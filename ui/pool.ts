@@ -81,5 +81,6 @@ const LISTS: Record<string, string> = {
   'Dumplings and steamed fish': 'Dumpling wrappers, Pork, Cabbage, Garlic, Green onion, Fish', 'Cheese fondue': 'Cheese, Garlic, White wine, Bread', [NAME.samgye]: 'Chicken, Garlic, Ginseng, Sticky rice, Green onion',
   [NAME.somen]: 'Somen, Soy sauce, Green onion, Ginger', 'Thick sushi rolls': 'Rice, Eggs, Cucumber, Seaweed, Crab sticks', 'Chirashi sushi': 'Rice, Eggs, Shrimp, Cucumber, Salmon', 'Herb rice with fish': 'Rice, Fish, Dill, Parsley, Butter',
   'Pumpkin pie': 'Pumpkin, Eggs, Cream, Cinnamon, Flour', 'Mango sticky rice': 'Mango, Sticky rice, Coconut milk', 'Roast turkey': 'Turkey, Butter, Garlic, Rosemary, Potato', [NAME.pie]: 'Cherries, Butter, Flour, Sugar, Eggs',
+  'Five-grain rice with greens': 'Rice, Red beans, Spinach, Mushrooms, Sesame oil', 'Banana-leaf thali': 'Rice, Lentils, Coconut, Yogurt, Curry leaves', 'Chocolate strawberries': 'Strawberries, Chocolate, Cream',
 };
 export const recipes = POSTS.filter(([[name]]) => LISTS[name]).map(([[name, photo]]) => ({ id: name, name, photo, ingredients: LISTS[name].split(', ') }));

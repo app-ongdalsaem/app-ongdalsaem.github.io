@@ -10,6 +10,8 @@ import { Still } from '../still';
 const Moving = on(() => import('app/src/components/weather/MovingWeather'), 'MovingWeather', Still);
 const Fall = on(() => import('app/src/components/weather/SkyFall'), 'SkyFall');
 const Water = on(() => import('app/src/components/timer/WaterGauge'), 'WaterGauge', SpringGauge as any);
+const Pool = on(() => import('app/src/components/community/ClubPool'), 'ClubPool');
+export const loadClubPool = () => ({ ClubPool: Pool });
 export const loadMovingWeather = () => ({ MovingWeather: Moving });
 export const loadSkyFall = () => ({ SkyFall: Fall });
 export const loadWaterGauge = () => ({ WaterGauge: Water });

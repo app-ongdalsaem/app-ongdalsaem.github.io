@@ -31,9 +31,11 @@ import { FadingMoodGradient } from 'app/src/components/MoodGradient';
 import { WeatherMoodLayer } from 'app/src/components/WeatherMoodLayer';
 import { dateLineOf, useScreenWeather, WASH_OPACITY, WeatherHead } from 'app/src/components/ScreenHeader';
 import { WeatherCard } from 'app/src/components/home/WeatherCard';
+import { QuestionRow, TURN } from 'app/src/components/community/Nearby';
 import { AteLog } from 'app/src/components/profile/AteLog';
 import { Fridge } from './fridge';
-import { NAME, PHOTO, ko, questions, say } from './samples';
+import kept from '@react-native-async-storage/async-storage';
+import { NAME, PHOTO, ko, plans, questions, say } from './samples';
 import { Screen, Seen } from './seen';
 import { loadWaterGauge } from './stubs/native';
 import { setSky, useDark, useHere, usePick } from './stubs/here';
@@ -57,7 +59,9 @@ function Sky({ base = ['#ffffff', '#0d1216'] }: { base?: string[] }) {
 /** Home's weather head: "Clear night", the temperature, the live icon, high and low. */
 function Head() {
   const { here } = useHere(), dark = useDark(), pick = usePick(), { mood } = useScreenWeather();
-  return <WeatherHead forecast={here.forecast} mood={mood} place={here.place.district} light={dark} muted={dark ? 'fg/on-photo-secondary' : undefined} style={{ alignItems: 'center', gap: 3 }} key={pick + dark} />;
+  // The icon's box has air on its right, a different amount for each weather: "23° ☀" is moved so its ink, not its box, sits on the middle line.
+  const nudge = { clear: 5.5, rain: 4.5, snow: 4, 'clear-night': 10 }[mood as string] ?? 5;
+  return <div className="nudge" style={{ '--nudge': `${nudge}px` } as any}><WeatherHead forecast={here.forecast} mood={mood} place={here.place.district} light={dark} muted={dark ? 'fg/on-photo-secondary' : undefined} style={{ alignItems: 'center', gap: 3 }} key={pick + dark} /></div>;
 }
 
 // ── App screens ──
@@ -126,12 +130,13 @@ const SHARED: Record<string, any> = {
   pasta: { mood: 'clear', tempC: 23, acorns: 8, who: say('sora', '소라'), meta: say('Mapo · 1d', '마포구 · 1일 전') },
 };
 function Dish({ k }: { k: string }) {
+  const left = (k === 'jjigae' ? 'var(--edge)' : space[16]) as any;   // the large photo runs off the page; its tags keep the page edge
   const d = SHARED[k], small = useScreen().width < 200, [given, give] = useState(false), [saved, save] = useState(false), { t } = useTranslation();
   return (
     <View style={StyleSheet.absoluteFill}>
       <Image source={{ uri: PHOTO[k] }} style={StyleSheet.absoluteFill} contentFit="cover" />
-      <View style={{ position: 'absolute', left: space[16], top: space[16] }}><WeatherTag size={small ? 'L' : 'XXL'} mood={d.mood} tempC={d.tempC} condition={t(`weather.${d.mood}`)} /></View>
-      <View style={{ position: 'absolute', left: space[16], right: space[16], bottom: space[16], flexDirection: 'row', justifyContent: 'space-between' }}>
+      <View style={{ position: 'absolute', left, top: space[16] }}><WeatherTag size={small ? 'L' : 'XXL'} mood={d.mood} tempC={d.tempC} condition={t(`weather.${d.mood}`)} /></View>
+      <View style={{ position: 'absolute', left, right: space[16], bottom: space[16], flexDirection: 'row', justifyContent: 'space-between' }}>
         <PressableDip accessibilityRole="button" accessibilityLabel={t('home.acorns', { count: d.acorns + +given })} accessibilityState={{ selected: given }} hitSlop={8} onPress={() => give(!given)}><AcornTag count={d.acorns + +given} given={given} /></PressableDip>
         <SaveTag saved={saved} onPress={() => save(!saved)} />
       </View>
@@ -141,7 +146,7 @@ function Dish({ k }: { k: string }) {
 function By({ k }: { k: string }) {
   const { color } = useTheme(), d = SHARED[k];
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[10] }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[8] }}>
       <View style={{ width: 40, height: 40, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: color('bg/accent-subtle') }}><Text variant="Caption Strong" color="fg/accent">{d.who[0].toUpperCase()}</Text></View>
       <View style={{ gap: space[4], flex: 1 }}><Text variant="Body/M Strong" numberOfLines={1}>{NAME[k]}</Text><Text variant="Caption" color="fg/muted" numberOfLines={1}>{`${d.who} · ${d.meta}`}</Text></View>
     </View>
@@ -149,30 +154,22 @@ function By({ k }: { k: string }) {
 }
 
 const FridgePart = () => <Fridge width={useScreen().width} />;
+((kept as any).default ?? kept).setItem('ongdalsaem.mealPlan', JSON.stringify(plans));   // this visit's memory
 /** A hair narrower than its box, so seven whole-pixel columns always fit. */
 const Diary = () => <View style={{ width: useScreen().width - 4 }}><AteLog /></View>;
 
-/** The questions board (app/questions.tsx): category chips and the question rows. */
+/** The questions board (app/questions.tsx): category chips and the app's own question rows. */
 function Ask() {
-  const { color } = useTheme(), { t } = useTranslation(), [cat, setCat] = useState<string | null>(null), all = useMemo(questions, []);
+  const { t } = useTranslation(), [cat, setCat] = useState<string | null>(null), all = useMemo(questions, []);
   return (
     <View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[8], paddingBottom: space[16] }}>
         <Chip label={t('community.all')} selected={!cat} onPress={() => setCat(null)} />
         {['recipe', 'restaurant', 'groceries'].map((c) => <Chip key={c} label={t(`ask.categories.${c}`)} selected={cat === c} onPress={() => setCat(c)} />)}
       </View>
-      {all.filter((q) => !cat || q.category === cat).map((q) => { const [title, preview] = q.body.split('\n'); return (
-        <View key={q.id} style={{ borderTopWidth: 1, borderColor: color('border/default'), paddingVertical: space[24], gap: space[8] }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[16] }}>
-            <View style={{ flex: 1, gap: space[4] }}><Text variant="Title/M">{title}</Text>{preview ? <Text variant="Body/M" color="fg/secondary">{preview}</Text> : null}</View>
-            {q.imageUrl ? <Image source={{ uri: q.imageUrl }} style={{ width: 72, height: 72, borderRadius: radius.md }} contentFit="cover" /> : null}
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[4] }}>
-            <Text variant="Caption" color="fg/muted">{[q.place, timeAgo(q.createdAt, t), t('questions.answers', { count: q.answers })].join(' · ') + ' ·'}</Text>
-            <Icon icon={(WEATHER_ICON as any)[q.mood]} size={14} color="fg/muted" />
-            <Text variant="Caption" color="fg/muted">{`${t(`weather.${q.mood}`)} ${q.tempC}°`}</Text>
-          </View>
-        </View>); })}
+      <View style={{ gap: space[8], paddingVertical: space[14], marginHorizontal: -space[4] }}>
+        {all.filter((q) => !cat || q.category === cat).map((q, i) => <QuestionRow key={q.id} q={q as any} turn={i * TURN} />)}
+      </View>
     </View>
   );
 }

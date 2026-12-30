@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import kept from '@react-native-async-storage/async-storage';
 import { addFridge, removeFridge, setFridgeZone, useFridge, type FridgeZone } from 'app/src/lib/fridge';
 import { addShopping, removeShopping, restoreShopping, takeShopping, useShopping } from 'app/src/lib/shopping';
-import { matchRecipes, storageZone } from 'app/src/lib/ingredientMatch';
+import { findIngredient, matchRecipes, storageZone } from 'app/src/lib/ingredientMatch';
 import { PhotoCard } from 'app/src/components/community/Parts';
 import { ShoppingNote, shoppingLine } from 'app/src/components/profile/ShoppingNote';
 import { ShoppingCartButton } from 'app/src/components/profile/ShoppingSheet';
@@ -17,7 +17,9 @@ import { PressableDip } from 'app/src/components/PressableDip';
 import { RefreshButton } from 'app/src/components/RefreshButton';
 import { Text } from 'app/src/components/Text';
 import { elevation, radius, space, ThemeProvider, useTheme, TILE_GAP } from 'app/src/theme';
+import { Sheet } from './dialog';
 import { recipes } from './pool';
+import { say } from './samples';
 
 const AsyncStorage = (kept as any).default ?? kept;   // this visit's memory
 const ZONES: FridgeZone[] = ['fridge', 'freezer', 'room'];
@@ -27,27 +29,16 @@ const START: [string, FridgeZone, number][] = [['Kimchi', 'fridge', 12], ['Tofu'
 AsyncStorage.setItem('ongdalsaem.fridge', JSON.stringify(START.map(([name, zone, d], i) => ({ id: `f${i}`, name, zone, addedAt: ago(d) }))));
 AsyncStorage.setItem('ongdalsaem.shopping', JSON.stringify([['Tomatoes', '4'], ['Basil', '1 bunch'], ['Cheese', '100 g'], ['Milk', '1 L']].map(([name, amount], i) => ({ id: `s${i}`, name, amount, checked: false }))));
 
+/** The page is a taste of the app: this many ingredients can be typed in per visit, fridge and shopping list together. */
+const TYPED_MAX = 5, NAME_MAX = 30;
+const WORDS = [...new Set(recipes.flatMap((r) => r.ingredients))];
+const one = (w: string) => w.trim().toLowerCase().replace(/ies$/, 'y').replace(/(o|s|x|ch|sh)es$/, '$1').replace(/s$/, '');
+/** "strawberry" → "Strawberries": the way the sample recipes write it, so the match counts it. */
+const known = (name: string) => WORDS.find((w) => findIngredient(name, [w]) >= 0) ?? WORDS.find((w) => one(w) === one(name)) ?? name;
+
 type Drag = { id: string; name: string; from: FridgeZone; x: number; y: number };
 const zoneAt = (x: number, y: number) => ((document.elementFromPoint(x, y)?.closest('[data-zone]') as HTMLElement | null)?.dataset.zone ?? null) as FridgeZone | null;
 
-/** The app's bottom sheet, or its alert (`mid`), as the browser's own dialog: Escape, the backdrop or pulling the grabber down closes it. */
-function Sheet({ onClose, label, mid, children }: { onClose: () => void; label: string; mid?: boolean; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null), { color } = useTheme();
-  useEffect(() => { const d = ref.current!; d.showModal(); return () => d.close(); }, []);
-  const leave = () => {
-    const d = ref.current!; if (d.classList.contains('out')) return;
-    d.classList.add('out'); setTimeout(onClose, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200);
-  };
-  const pull = (e: React.PointerEvent<HTMLDivElement>) => {
-    const y0 = e.clientY, d = ref.current!, el = e.currentTarget; el.setPointerCapture(e.pointerId);
-    el.onpointermove = (m) => { d.style.translate = `0 ${Math.max(0, m.clientY - y0)}px`; };
-    el.onpointerup = el.onpointercancel = (m) => { el.onpointermove = el.onpointerup = el.onpointercancel = null; if (m.type === 'pointerup' && m.clientY - y0 > 80) leave(); else d.style.translate = ''; };
-  };
-  return (
-    <dialog ref={ref} className={mid ? 'sheet mid' : 'sheet'} aria-label={label} onCancel={(e) => { e.preventDefault(); e.stopPropagation(); leave(); }} onClick={(e) => { if (e.target === ref.current) leave(); }} style={{ background: color('bg/subtle') }}>
-      <div className="in">{mid ? null : <div className="grab" onPointerDown={pull}><i style={{ background: color('border/default') }} /></div>}{children}</div>
-    </dialog>);
-}
 type Ask = { title: string; does: { label: string; run: () => void; away?: boolean }[] };
 const MIN_ROWS = 6;   // as in the app's sheet
 
@@ -56,16 +47,29 @@ export function Fridge({ width }: { width: number }) {
   const items = useFridge(), shopping = useShopping();
   const [zone, setZone] = useState<FridgeZone>('fridge'), [name, setName] = useState(''), [asking, setAsking] = useState<Ask | null>(null);
   const [open, setOpen] = useState(false), [want, setWant] = useState('');
-  const [page, setPage] = useState(0), [said, setSaid] = useState<{ text: string; undo?: () => void; cook?: boolean } | null>(null);
+  const [page, setPage] = useState(0), [said, setSaid] = useState<{ text: string; undo?: () => void; cook?: boolean; note?: boolean } | null>(null);
+  const [typed, setTyped] = useState(0), [fresh, setFresh] = useState<string | null>(null), full = typed >= TYPED_MAX;
   const wide = width >= 900, small = width < 620, cols = width >= 1080 ? 5 : 4, shown = wide ? cols : 5;
 
-  const ranked = useMemo(() => matchRecipes(items.map((i) => i.name), recipes), [items]);
+  // The app's own order; the dishes that use what was just typed in come before it, so the change shows at once.
+  const ranked = useMemo(() => {
+    const all = matchRecipes(items.map((i) => known(i.name)), recipes);
+    if (!fresh || !items.some((i) => i.name === fresh)) return all;
+    const uses = (m: (typeof all)[number]) => findIngredient(known(fresh), m.food.ingredients) >= 0;
+    return [...all.filter(uses), ...all.filter((m) => !uses(m))];
+  }, [items, fresh]);
   const names = items.map((i) => i.name).sort().join('|');
   useEffect(() => { setPage(0); }, [names]);
   const pages = Math.max(1, Math.ceil(ranked.length / shown)), at = page % pages, matches = ranked.slice(at * shown, at * shown + shown);
 
-  const add = () => { addFridge(name, zone); setName(''); };
-  const addWant = () => { if (want.trim()) addShopping([{ name: want }]); setWant(''); };
+  const add = () => {
+    const n = name.trim(); if (!n || full) return;
+    addFridge(n, zone); setName(''); setTyped(typed + 1); setFresh(n);
+    const uses = recipes.filter((r) => findIngredient(known(n), r.ingredients) >= 0).length;
+    setSaid({ note: true, text: uses ? say(`${uses} ${uses === 1 ? 'dish' : 'dishes'} with ${n}, shown first`, `${n} 들어간 요리 ${uses}개를 먼저 보여 줍니다`) : say(`No sample dish here uses ${n}. The app has more recipes.`, `이 페이지의 예시 요리에는 ${n}이(가) 없습니다. 앱에는 레시피가 더 많습니다.`) });
+  };
+  const addWant = () => { if (!want.trim() || full) return; addShopping([{ name: want.trim() }]); setWant(''); setTyped(typed + 1); };
+  const limit = say(`That’s ${TYPED_MAX} on this page. Add more in the app.`, `이 페이지에서는 ${TYPED_MAX}개까지 넣을 수 있습니다. 더 넣으려면 앱에서.`);
   const askChip = (it: (typeof items)[number]) => setAsking({ title: it.name, does: [
     { label: t('dish.addToShopping'), run: () => { removeFridge(it.id); addShopping([{ name: it.name }]); } },
     { label: t('fridge.remove', { name: it.name }), run: () => removeFridge(it.id), away: true }] });
@@ -116,7 +120,7 @@ export function Fridge({ width }: { width: number }) {
       <View style={{ gap: space[4] }}>
         <Text variant="Title/S" color="fg/on-photo" numberOfLines={2}>{m.food.name}</Text>
         <Text variant="Caption Strong" color="fg/on-photo">{t('fridge.haveCount', { have: m.have, total: m.total })}</Text>
-        <Text variant="Caption" color="fg/on-photo-secondary" numberOfLines={1}>{m.missing.length ? t('fridge.needs', { items: m.missing.slice(0, 2).join(', ') }) : ' '}</Text>
+        <Text variant="Caption" color="fg/on-photo-secondary" numberOfLines={1}>{m.missing.length ? t('fridge.needs', { items: m.missing.slice(0, 2).join(', ') }) : '\u00a0'}</Text>
       </View>
     </PhotoCard>));
 
@@ -127,7 +131,7 @@ export function Fridge({ width }: { width: number }) {
         <ShoppingCartButton ink={null} onPress={() => { setSaid(null); setOpen(true); }} />
       </View>
       <View style={{ flexDirection: small ? 'column' : 'row', gap: space[8] }}>
-        <View style={{ flexDirection: 'row', gap: space[4], width: small ? undefined : wide ? 400 : 330 }}>
+        <View style={{ flexDirection: 'row', gap: space[4], width: small ? undefined : wide ? 400 : 372 }}>
           {ZONES.map((z) => { const on = z === zone; return (
             <PressableDip key={z} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setZone(z)}
               style={[{ flex: 1, height: 56, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center', borderRadius: radius.input, paddingHorizontal: space[8] }, on ? { backgroundColor: color('bg/inverse') } : { backgroundColor: color('bg/subtle'), borderWidth: 1, borderColor: color('border/default') }]}>
@@ -136,8 +140,8 @@ export function Fridge({ width }: { width: number }) {
             </PressableDip>); })}
         </View>
         <View style={{ flexDirection: 'row', gap: space[8], flex: small ? undefined : 1 }}>
-          <View style={{ flex: 1 }}><Input height={56} value={name} onChangeText={setName} placeholder={t('fridge.placeholder')} onSubmitEditing={add} /></View>
-          <Button label={t('fridge.add')} size="M" onPress={add} disabled={!name.trim()} style={{ height: 56, borderRadius: radius.input }} />
+          <View style={{ flex: 1 }}><Input height={56} value={name} onChangeText={setName} placeholder={full ? limit : t('fridge.placeholder')} editable={!full} maxLength={NAME_MAX} accessibilityLabel={t('fridge.placeholder')} onSubmitEditing={add} /></View>
+          <Button label={t('fridge.add')} size="M" onPress={add} disabled={full || !name.trim()} style={{ height: 56, borderRadius: radius.input }} />
         </View>
       </View>
 
@@ -154,13 +158,15 @@ export function Fridge({ width }: { width: number }) {
       </div>
 
       <div style={{ marginTop: space[24], minWidth: 0 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[8], marginBottom: space[12], minHeight: 32 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[8], marginBottom: said?.note ? 0 : space[12], minHeight: 32 }}>
           <View style={{ flex: 1 }}><Text variant="Title/M">{t('fridge.canCook')}</Text></View>
-          {ranked.length > shown ? <RefreshButton label={t('fridge.refreshCook')} onPress={() => setPage(at + 1)} bare /> : null}
+          {/* the icon itself, not its 32 button, ends at the page edge */}
+          {ranked.length > shown ? <View style={{ marginRight: -8 }}><RefreshButton label={t('fridge.refreshCook')} onPress={() => setPage(at + 1)} bare /></View> : null}
         </View>
+        <View accessibilityLiveRegion="polite">{said?.note ? <Text variant="Body/S" color="fg/secondary" style={{ marginBottom: space[12] }}>{said.text}</Text> : null}</View>
         {!matches.length ? <Text variant="Body/S" color="fg/muted">{t('fridge.canCookEmpty')}</Text>
           : wide ? <View style={{ flexDirection: 'row', gap: TILE_GAP }}>{cards}</View>
-          : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: TILE_GAP }}>{cards}</ScrollView>}
+          : <ScrollView key={`${names}|${at}`} horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: 'calc(-1 * var(--edge))' as any }} contentContainerStyle={{ gap: TILE_GAP, paddingHorizontal: 'var(--edge)' as any }}>{cards}</ScrollView>}
         <View accessibilityLiveRegion="polite" style={{ marginTop: space[12], minHeight: 20, flexDirection: 'row', flexWrap: 'wrap', gap: space[8] }}>
           {said?.cook ? <><Text variant="Caption" color="fg/secondary">{said.text}</Text>
             <PressableDip accessibilityRole="button" hitSlop={8} onPress={() => { setSaid(null); setOpen(true); }}><Text variant="Caption Strong" color="fg/accent">{t('fridge.shoppingZone')}</Text></PressableDip></> : null}
@@ -170,8 +176,8 @@ export function Fridge({ width }: { width: number }) {
       {open ? <Sheet label={t('fridge.shoppingZone')} onClose={() => { setOpen(false); setSaid(null); }}>
         <View style={{ gap: space[16] }}>
           <View style={{ flexDirection: 'row', gap: space[8] }}>
-            <View style={{ flex: 1 }}><Input height={56} value={want} onChangeText={setWant} placeholder={t('fridge.shoppingPlaceholder')} onSubmitEditing={addWant} /></View>
-            <Button label={t('fridge.add')} size="M" onPress={addWant} disabled={!want.trim()} style={{ height: 56, borderRadius: radius.input }} />
+            <View style={{ flex: 1 }}><Input height={56} value={want} onChangeText={setWant} placeholder={t('fridge.shoppingPlaceholder')} helper={full ? limit : undefined} editable={!full} maxLength={NAME_MAX} accessibilityLabel={t('fridge.shoppingPlaceholder')} onSubmitEditing={addWant} /></View>
+            <Button label={t('fridge.add')} size="M" onPress={addWant} disabled={full || !want.trim()} style={{ height: 56, borderRadius: radius.input }} />
           </View>
           <ThemeProvider>{/* white paper, day and night */}
             <ShoppingNote items={shopping} onItemPress={askLine} itemHint={t('shopping.boughtHint')} minRows={MIN_ROWS} empty={t('fridge.shoppingEmpty')} />
@@ -181,7 +187,7 @@ export function Fridge({ width }: { width: number }) {
             <Button label={t('shopping.bought')} variant="Secondary" size="M" disabled={!shopping.length} onPress={bought} style={{ flex: 1 }} />
           </View>
           <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[8] }}>
-            {said && !said.cook ? <><Text variant="Caption" color="fg/secondary">{said.text}</Text>
+            {said?.undo ? <><Text variant="Caption" color="fg/secondary">{said.text}</Text>
               <PressableDip accessibilityRole="button" hitSlop={8} onPress={said.undo}><Text variant="Caption Strong" color="fg/accent">{t('dish.undo')}</Text></PressableDip></> : null}
           </View>
         </View>

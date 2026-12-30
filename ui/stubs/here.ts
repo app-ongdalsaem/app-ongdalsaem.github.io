@@ -22,7 +22,7 @@ const read = (pick: Pick, dark: boolean) => {
 };
 make();
 export const setSky = (p: Pick, d: boolean) => { pick = p; dark = d; make(); subs.forEach((f) => f()); };
-export const getPick = () => pick;
+export const getPick = () => pick, darkNow = () => dark;
 export const usePick = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => pick);
 export const useDark = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => dark);
 export const useHere = () => { const d = useContext(DayOnly); return ({ here: useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => (d ? day : here)), allow: async () => true, reload: async () => true }); };
