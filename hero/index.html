@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<!-- Only the top of the page (the spring and the weather), to be shown inside another site in an iframe. Always opens on a sunny day; nothing is remembered. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ongdalsaem – choose the weather</title>
+<meta name="robots" content="noindex">
+<base href="../">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Gaegu:wght@700&family=Kalam&family=Noto+Sans+KR:wght@400;500&family=Nunito:wght@300;400;500;600;700&family=Outfit:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>html,body{height:100%;overflow:hidden}.today{margin:0;padding:0}main .hero{height:100svh;min-height:0}
+@media(max-width:1000px),(orientation:portrait){main .hero{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding-block:0 14px}main .say{display:none}main .now{display:contents}main .hero>*,main .now>*{flex:none}main .orb{position:relative;left:auto;top:auto;transform:none;width:min(94vw,calc(100svh - 264px),560px);margin:-10px 0 -6px}main .head{margin:0}main .pick{margin:0;white-space:nowrap}}
+@media(max-width:380px){main .head{width:360px;max-width:none;scale:.84;margin-block:-14px -12px}main .pick button{padding:0 13px}}
+</style>
+</head>
+<body>
+<main><div class="today"><div class="sky" data-app="sky" aria-hidden="true"></div>
+<section class="hero">
+<div class="orb"><canvas id="orb" role="img" aria-label="A small hollow spring shaped out of water. Drag to make it swing."></canvas><img id="still" src="img/orb-960.webp" alt="A small hollow spring shaped out of water. Drag to make it swing." width="960" height="960" hidden></div>
+<div class="say"><h1>What should I eat today?<br>Ask the weather.</h1><p>ongdalsaem picks dishes that suit the weather and the hour where you are, and lets you share your meals with people nearby.</p></div>
+<div class="now"><div class="head" data-app="head"><p class="when" id="sky">Clear afternoon</p></div>
+<div class="pick" role="group" aria-label="Choose the weather"><button type="button" data-w="clear" aria-pressed="false">Sunny</button><button type="button" data-w="rain" aria-pressed="false">Rainy</button><button type="button" data-w="snow" aria-pressed="false">Snowy</button><button type="button" data-w="night" aria-pressed="false">Night</button></div></div>
+</section></div></main>
+<script type="module">
+import { createOrb } from '../orb.js';
+const root = document.documentElement, canvas = document.getElementById('orb'), picks = [...document.querySelectorAll('.pick button')];
+let now = 'clear', orb = null, app = null;
+const night = () => now === 'night';
+try { orb = createOrb(canvas, { light: true }); } catch (e) { console.warn(e); }
+if (!orb) { canvas.hidden = true; document.getElementById('still').hidden = false; }
+const paint = () => {
+  picks.forEach((x) => x.setAttribute('aria-pressed', x.dataset.w === now));
+  orb?.theme(!night()); orb?.set(now); app?.setSky(now, night());
+};
+picks.forEach((b) => b.addEventListener('click', () => { now = b.dataset.w; root.dataset.theme = night() ? 'dark' : 'light'; paint(); }));
+paint();
+import('../app-ui/ui.js').then((m) => { app = m; m.mount(now, night()); }).catch((e) => console.warn(e));
+</script>
+</body>
+</html>
